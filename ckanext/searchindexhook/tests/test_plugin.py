@@ -1481,6 +1481,29 @@ class TestPlugin(unittest.TestCase, object):
         # validate
         self.assertEqual(metadata_dict['hvd_categories'], ["http://data.europa.eu/bna/c_164e0bf5", "http://data.europa.eu/bna/c_ac64a52d"])
 
+    def test_hvd_category_to_meta_drops_non_category_values(self):
+        extra = {}
+        extra['key'] = "hvd_category"
+        extra['value'] = json.dumps([
+            "http://data.europa.eu/bna/c_ac64a52d",
+            "https://data.europa.eu/bna/c_164e0bf5",
+            "http://data.europa.eu/bna/future-category",
+            "False",
+            "Georaum",
+            "http://data.europa.eu/bna/c_ac64a52d,\"Georaum\"",
+            "http://data.europa.eu/bna/c_ac64a52d\n",
+        ])
+        metadata_dict = {'name': 'test-dict-name', 'hvd_categories': []}
+
+        plugin = self.get_plugin_instance()
+        plugin.hvd_category_to_meta(metadata_dict, extra)
+
+        self.assertEqual(metadata_dict['hvd_categories'], [
+            "http://data.europa.eu/bna/c_ac64a52d",
+            "https://data.europa.eu/bna/c_164e0bf5",
+            "http://data.europa.eu/bna/future-category",
+        ])
+
     def test_hvd_category_to_meta_invalid_list_instance(self):
         extra = {}
         extra['key'] = "hvd_category"

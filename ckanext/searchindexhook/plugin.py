@@ -4,6 +4,7 @@ Module for pushing data into the search index.
 import datetime
 import json
 import logging
+import re
 
 from ckan import model
 import ckan.plugins as p
@@ -19,6 +20,11 @@ LOGGER = logging.getLogger(__name__)
 NORMALIZED_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 HVD_APPLICABLE_LEGISLATION = "http://data.europa.eu/eli/reg_impl/2023/138/oj"
+
+# Any BNA URI is a valid category URI; only reject embedded labels/garbage.
+HVD_CATEGORY_URI_PATTERN = re.compile(
+    r"https?://data\.europa\.eu/bna/[^\s,\"]+"
+)
 
 geojson.geometry.DEFAULT_PRECISION = 15
 
@@ -591,8 +597,8 @@ class SearchIndexHookPlugin(p.SingletonPlugin):
 
     def applicable_legislation_to_meta(self, metadata_dict, extra):
         """
-        Helper to get GeoJSON from extras->applicable_legislation into a metadata_dict for the given
-        extra item
+        Helper to set metadata_dict['has_hvd'] to true if extras->applicable_legislation contains the
+        HVD legislation URI, for the given extra item
         """
         applicable_legislation_list = json.loads(extra.get('value'))
         if isinstance(applicable_legislation_list, list) and HVD_APPLICABLE_LEGISLATION in applicable_legislation_list:
@@ -600,12 +606,16 @@ class SearchIndexHookPlugin(p.SingletonPlugin):
 
     def hvd_category_to_meta(self, metadata_dict, extra):
         """
-        Helper to get GeoJSON from extras->hvd_category into a metadata_dict for the given
-        extra item
+        Helper to get HVD category URIs from extras->hvd_category into a metadata_dict
+        for the given extra item. Only actual category URIs are indexed; catalogues
+        sometimes emit literals such as "False" or a label next to the URI.
         """
         hvd_categories = json.loads(extra.get('value'))
         if isinstance(hvd_categories, list):
-            metadata_dict['hvd_categories'] = hvd_categories
+            metadata_dict['hvd_categories'] = [
+                value for value in hvd_categories
+                if isinstance(value, str) and HVD_CATEGORY_URI_PATTERN.fullmatch(value)
+            ]
 
     def spatial_to_meta(self, extra, metadata_dict):
         """
